@@ -17,7 +17,22 @@ jobs:
           gradle-version: '8.9'
       - run: gradle :app:assembleDebug
       - run: cp app/build/outputs/apk/debug/app-debug.apk Tahmini-Fatura.apk
+      - name: Verify packaged APK permissions and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BT/aapt" dump permissions Tahmini-Fatura.apk | tee permissions.txt
+          if grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE)' permissions.txt; then
+            echo "Forbidden permission detected"
+            exit 1
+          fi
+          "$BT/apksigner" verify --verbose Tahmini-Fatura.apk
+          sha256sum Tahmini-Fatura.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Tahmini-Fatura
-          path: Tahmini-Fatura.apk
+          path: |
+            Tahmini-Fatura.apk
+            permissions.txt
+            SHA256SUMS.txt
